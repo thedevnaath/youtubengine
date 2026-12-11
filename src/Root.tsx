@@ -2,6 +2,9 @@ import React from 'react';
 import { Composition, staticFile } from 'remotion';
 import { getAudioDurationInSeconds } from '@remotion/media-utils';
 import { MainExplainer } from './MainExplainer';
+import { MAIN_MOTION_SPEC } from './motionSpec';
+import { MotionVideoRenderer, type MotionVideoProps } from './engine';
+import { ENGINE_SHOWCASE_SPEC } from './engine/showcaseSpec';
 import { VideoConfig, SceneItem, WordTimestamp } from './types';
 import rawTimestamps from './timestamps.json';
 
@@ -65,63 +68,76 @@ const MEASURED_SCENES: SceneItem[] = [
   },
 ];
 
-const TOTAL_FRAMES = MEASURED_SCENES.reduce(
-  (max, s) => Math.max(max, s.startFrame + s.durationInFrames),
-  3254
-);
+const TOTAL_FRAMES = 3105; // 103.5s @ 30fps (102.41s voiceover + 1.1s tail)
 
 export const RemotionRoot: React.FC = () => {
   return (
-    <Composition<never, VideoConfig>
-      id="MainExplainer"
-      component={MainExplainer}
-      durationInFrames={TOTAL_FRAMES}
-      fps={FPS}
-      width={WIDTH}
-      height={HEIGHT}
-      defaultProps={{
-        fps: FPS,
-        width: WIDTH,
-        height: HEIGHT,
-        durationInFrames: TOTAL_FRAMES,
-        scenes: MEASURED_SCENES,
-        timestamps: TIMESTAMPS,
-      }}
-      calculateMetadata={async () => {
-        let totalFrames = TOTAL_FRAMES;
-        try {
-          const audioSrc = staticFile('current/audio.mp3');
-          const durationInSeconds = await getAudioDurationInSeconds(audioSrc);
-          totalFrames = Math.max(totalFrames, Math.ceil(durationInSeconds * FPS));
-        } catch {
-          // Graceful fallback to measured duration
-        }
-
-        // Ensure the last scene extends to cover any trailing audio frames seamlessly
-        const scenes = MEASURED_SCENES.map((scene, idx) => {
-          if (idx === MEASURED_SCENES.length - 1) {
-            return {
-              ...scene,
-              durationInFrames: Math.max(scene.durationInFrames, totalFrames - scene.startFrame),
-            };
-          }
-          return scene;
-        });
-
-        const props: VideoConfig = {
+    <>
+      <Composition<never, VideoConfig>
+        id="MainExplainer"
+        component={MainExplainer}
+        durationInFrames={TOTAL_FRAMES}
+        fps={FPS}
+        width={WIDTH}
+        height={HEIGHT}
+        defaultProps={{
           fps: FPS,
           width: WIDTH,
           height: HEIGHT,
-          durationInFrames: totalFrames,
-          scenes,
+          durationInFrames: TOTAL_FRAMES,
+          scenes: MEASURED_SCENES,
           timestamps: TIMESTAMPS,
-        };
+          motionSpec: MAIN_MOTION_SPEC,
+        }}
+        calculateMetadata={async () => {
+          let totalFrames = TOTAL_FRAMES;
+          try {
+            const audioSrc = staticFile('current/audio.mp3');
+            const durationInSeconds = await getAudioDurationInSeconds(audioSrc);
+            totalFrames = Math.max(totalFrames, Math.ceil(durationInSeconds * FPS));
+          } catch {
+            // Graceful fallback to measured duration
+          }
 
-        return {
-          durationInFrames: totalFrames,
-          props,
-        };
-      }}
-    />
+          // Ensure the last scene extends to cover any trailing audio frames seamlessly
+          const scenes = MEASURED_SCENES.map((scene, idx) => {
+            if (idx === MEASURED_SCENES.length - 1) {
+              return {
+                ...scene,
+                durationInFrames: Math.max(scene.durationInFrames, totalFrames - scene.startFrame),
+              };
+            }
+            return scene;
+          });
+
+          const props: VideoConfig = {
+            fps: FPS,
+            width: WIDTH,
+            height: HEIGHT,
+            durationInFrames: totalFrames,
+            scenes,
+            timestamps: TIMESTAMPS,
+            motionSpec: MAIN_MOTION_SPEC,
+          };
+
+          return {
+            durationInFrames: totalFrames,
+            props,
+          };
+        }}
+      />
+      <Composition<never, MotionVideoProps>
+        id="EngineShowcase"
+        component={MotionVideoRenderer}
+        durationInFrames={300}
+        fps={FPS}
+        width={WIDTH}
+        height={HEIGHT}
+        defaultProps={{
+          spec: ENGINE_SHOWCASE_SPEC,
+          timestamps: TIMESTAMPS,
+        }}
+      />
+    </>
   );
 };

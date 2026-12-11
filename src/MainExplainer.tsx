@@ -6,6 +6,7 @@ import {
   staticFile,
 } from 'remotion';
 import { VideoConfig, SceneItem } from './types';
+import { MotionVideoRenderer, type MotionVideoSpec } from './engine';
 import { Act1OneHabit } from './components/acts/Act1OneHabit';
 import { Act2MotivationTrap } from './components/acts/Act2MotivationTrap';
 import { Act3OutputShowcase } from './components/acts/Act3OutputShowcase';
@@ -14,7 +15,24 @@ import { Act5ConsumptionTrap } from './components/acts/Act5ConsumptionTrap';
 import { Act6OneYearVolume } from './components/acts/Act6OneYearVolume';
 import { Act7FinalQuestion } from './components/acts/Act7FinalQuestion';
 
-export const MainExplainer: React.FC<VideoConfig> = ({ scenes = [] }) => {
+export interface MainExplainerProps extends VideoConfig {
+  motionSpec?: MotionVideoSpec;
+}
+
+export const MainExplainer: React.FC<MainExplainerProps> = ({
+  scenes = [],
+  timestamps = [],
+  motionSpec,
+}) => {
+  if (motionSpec) {
+    return (
+      <MotionVideoRenderer
+        spec={motionSpec}
+        timestamps={timestamps}
+        audioSrc={staticFile('current/audio.mp3')}
+      />
+    );
+  }
   const renderAct = (scene: SceneItem) => {
     switch (scene.type) {
       case 'one-habit':
