@@ -29,9 +29,19 @@ export const AnimatedCounter: React.FC<AnimatedCounterProps> = ({
     timeline.shotStartSec
   );
 
-  const durSec =
-    (spec.countDuration ?? 1.2) / Math.max(0.2, theme.defaultAnimationSpeed);
-  const durFrames = Math.max(1, Math.round(durSec * fps));
+  const durFrames = spec.endAt
+    ? Math.max(
+        1,
+        resolveTriggerToSceneFrame(spec.endAt, timeline, timeline.shotEndSec) -
+          startFrame
+      )
+    : Math.max(
+        1,
+        Math.round(
+          ((spec.countDuration ?? 1.2) / Math.max(0.2, theme.defaultAnimationSpeed)) *
+            fps
+        )
+      );
   const t = Easing.out(Easing.cubic)(
     clamp01((frame - startFrame) / durFrames)
   );

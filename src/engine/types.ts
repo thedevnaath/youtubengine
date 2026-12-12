@@ -62,7 +62,7 @@ export type Trigger =
       occurrence?: number;
       edge?: 'start' | 'end';
       offset?: number;
-      scope?: 'scene' | 'global';
+      scope?: 'shot' | 'scene' | 'global';
     }
   | {
       type: 'phrase';
@@ -70,7 +70,7 @@ export type Trigger =
       occurrence?: number;
       edge?: 'start' | 'end';
       offset?: number;
-      scope?: 'scene' | 'global';
+      scope?: 'shot' | 'scene' | 'global';
     }
   | {
       type: 'wordIndex';
@@ -258,6 +258,7 @@ export interface LineChartElementSpec extends BaseElementSpec {
   /** Seconds to draw axes + line */
   drawDuration?: number;
   animateAt?: Trigger;
+  endAt?: Trigger;
 }
 
 export interface BarChartElementSpec extends BaseElementSpec {
@@ -270,15 +271,20 @@ export interface BarChartElementSpec extends BaseElementSpec {
   }>;
   width?: number;
   height?: number;
+  title?: string;
   sentimentMode?: 'auto' | 'uniform';
   showValues?: boolean;
   showLabels?: boolean;
+  showYLabels?: boolean;
   showGrid?: boolean;
+  maxBarWidth?: number;
+  barRadius?: number;
   valuePrefix?: string;
   valueSuffix?: string;
   drawDuration?: number;
   stagger?: number;
   animateAt?: Trigger;
+  endAt?: Trigger;
 }
 
 export interface CounterElementSpec extends BaseElementSpec {
@@ -296,6 +302,7 @@ export interface CounterElementSpec extends BaseElementSpec {
   gaugeMax?: number;
   countDuration?: number;
   animateAt?: Trigger;
+  endAt?: Trigger;
 }
 
 export interface ArrowElementSpec extends BaseElementSpec {
@@ -341,9 +348,12 @@ export interface DiagramElementSpec extends BaseElementSpec {
   width?: number;
   height?: number;
   nodeSize?: number;
+  nodeLabelSize?: number;
   color?: ColorTokenOrHex;
   stagger?: number;
   animateAt?: Trigger;
+  endAt?: Trigger;
+  nodeTriggers?: Trigger[];
 }
 
 export type GeometryShape =
@@ -354,7 +364,8 @@ export type GeometryShape =
   | 'polygon'
   | 'dot-grid'
   | 'line-divider'
-  | 'morph-shape';
+  | 'morph-shape'
+  | 'cross';
 
 export interface GeometryElementSpec extends BaseElementSpec {
   type: 'geometry';
@@ -385,6 +396,20 @@ export interface TextElementSpec extends BaseElementSpec {
   syncToVoice?: boolean;
   highlightWords?: string[];
   highlightColor?: ColorTokenOrHex;
+  underline?:
+    | boolean
+    | {
+        color?: ColorTokenOrHex;
+        at?: Trigger;
+        duration?: number;
+        thickness?: number;
+        targetWords?: string[];
+      };
+  strikethrough?: {
+    at?: Trigger;
+    duration?: number;
+    color?: ColorTokenOrHex;
+  };
 }
 
 export interface GroupElementSpec extends BaseElementSpec {

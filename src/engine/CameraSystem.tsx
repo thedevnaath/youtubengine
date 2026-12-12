@@ -80,13 +80,16 @@ export const CameraSystem: React.FC<CameraSystemProps> = ({
 
   // Keyframed camera targets override/augment zoom & focus
   if (camera.keyframes && camera.keyframes.length > 0) {
+    const shotFrameOffset = Math.round(
+      (timeline.shotStartSec - timeline.sceneStartSec) * timeline.fps
+    );
     const kfs = camera.keyframes
       .map((kf) => ({
         frame:
           typeof kf.at === 'number'
             ? Math.round(kf.at * timeline.fps)
-            : resolveTriggerToSceneFrame(kf.at, timeline),
-        zoom: kf.zoom ?? zoom,
+            : resolveTriggerToSceneFrame(kf.at, timeline) - shotFrameOffset,
+        zoom: kf.zoom !== undefined ? 1 + (kf.zoom - 1) * intensity : zoom,
         focusX: kf.focusX ?? focusX,
         focusY: kf.focusY ?? focusY,
         easing: kf.easing,
@@ -94,12 +97,12 @@ export const CameraSystem: React.FC<CameraSystemProps> = ({
       .sort((a, b) => a.frame - b.frame);
 
     if (frame <= kfs[0].frame) {
-      zoom = 1 + (kfs[0].zoom - 1) * intensity;
+      zoom = kfs[0].zoom;
       focusX = kfs[0].focusX;
       focusY = kfs[0].focusY;
     } else if (frame >= kfs[kfs.length - 1].frame) {
       const last = kfs[kfs.length - 1];
-      zoom = 1 + (last.zoom - 1) * intensity;
+      zoom = last.zoom;
       focusX = last.focusX;
       focusY = last.focusY;
     } else {
@@ -110,8 +113,7 @@ export const CameraSystem: React.FC<CameraSystemProps> = ({
           const t = getEasingFn(a.easing)(
             clamp01((frame - a.frame) / Math.max(1, b.frame - a.frame))
           );
-          const rawZoom = interpolate(t, [0, 1], [a.zoom, b.zoom]);
-          zoom = 1 + (rawZoom - 1) * intensity;
+          zoom = interpolate(t, [0, 1], [a.zoom, b.zoom]);
           focusX = interpolate(t, [0, 1], [a.focusX, b.focusX]);
           focusY = interpolate(t, [0, 1], [a.focusY, b.focusY]);
           break;
@@ -120,8 +122,17 @@ export const CameraSystem: React.FC<CameraSystemProps> = ({
     }
   }
 
+  zoom = Math.max(1.0, zoom);
   const offsetX = (50 - focusX) * 19.2 * (zoom - 1);
   const offsetY = (50 - focusY) * 10.8 * (zoom - 1);
+
+  // Edge-coverage invariant: ensure scaled frame always covers full 1920x1080 viewport
+  zoom = Math.max(
+    1.0,
+    zoom,
+    1 + Math.abs(panX + offsetX) / 960,
+    1 + Math.abs(panY + offsetY) / 540
+  );
 
   return (
     <div

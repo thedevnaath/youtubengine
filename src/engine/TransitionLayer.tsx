@@ -4,6 +4,21 @@ import type { BackgroundSpec, TransitionSpec } from './types';
 import { clamp01 } from './motion';
 import { resolveColor, useDesignTheme } from './theme';
 
+/**
+ * Compute deterministic transition duration in frames (scaled by theme.defaultAnimationSpeed).
+ */
+export function getTransitionFrames(
+  transition: TransitionSpec | undefined,
+  fps: number,
+  speed: number,
+  defaultType: TransitionSpec['type'] = 'fade'
+): number {
+  const type = transition?.type ?? defaultType;
+  if (type === 'none' || type === 'cut') return 0;
+  const durSec = (transition?.duration ?? 0.4) / Math.max(0.2, speed);
+  return Math.max(1, Math.round(durSec * fps));
+}
+
 export interface BackgroundLayerProps {
   background?: BackgroundSpec;
 }
@@ -15,6 +30,9 @@ export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
   background,
 }) => {
   const theme = useDesignTheme();
+  const uid = React.useId().replace(/:/g, '');
+  const gridId = `engine-bg-grid-${uid}`;
+  const dotsId = `engine-bg-dots-${uid}`;
   const bgCol = resolveColor(background?.color, theme, theme.backgroundColor);
   const accentCol = resolveColor(
     background?.accentColor,
@@ -54,7 +72,7 @@ export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
         >
           <defs>
             <pattern
-              id="engine-bg-grid"
+              id={gridId}
               width={64}
               height={64}
               patternUnits="userSpaceOnUse"
@@ -67,7 +85,7 @@ export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
               />
             </pattern>
           </defs>
-          <rect width="100%" height="100%" fill="url(#engine-bg-grid)" />
+          <rect width="100%" height="100%" fill={`url(#${gridId})`} />
         </svg>
       )}
 
@@ -83,7 +101,7 @@ export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
         >
           <defs>
             <pattern
-              id="engine-bg-dots"
+              id={dotsId}
               width={48}
               height={48}
               patternUnits="userSpaceOnUse"
@@ -91,7 +109,7 @@ export const BackgroundLayer: React.FC<BackgroundLayerProps> = ({
               <circle cx={24} cy={24} r={1.6} fill={accentCol} />
             </pattern>
           </defs>
-          <rect width="100%" height="100%" fill="url(#engine-bg-dots)" />
+          <rect width="100%" height="100%" fill={`url(#${dotsId})`} />
         </svg>
       )}
 
@@ -126,14 +144,10 @@ export const TransitionWrapper: React.FC<TransitionWrapperProps> = ({
   children,
 }) => {
   const theme = useDesignTheme();
-  const type = transition?.type ?? 'fade';
-  if (type === 'none' || type === 'cut') {
+  const durFrames = getTransitionFrames(transition, fps, theme.defaultAnimationSpeed, 'fade');
+  if (durFrames === 0) {
     return <div style={{ position: 'absolute', inset: 0 }}>{children}</div>;
   }
-
-  const durSec =
-    (transition?.duration ?? 0.4) / Math.max(0.2, theme.defaultAnimationSpeed);
-  const durFrames = Math.max(1, Math.round(durSec * fps));
   const p = Easing.out(Easing.cubic)(clamp01(frame / durFrames));
 
   if (p >= 0.999) {
@@ -144,6 +158,7 @@ export const TransitionWrapper: React.FC<TransitionWrapperProps> = ({
   let transform = '';
   let clipPath: string | undefined;
 
+  const type = transition?.type ?? 'fade';
   switch (type) {
     case 'fade':
       opacity = p;

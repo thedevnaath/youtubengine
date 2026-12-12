@@ -49,8 +49,8 @@ export const GeometricComposition: React.FC<GeometricCompositionProps> = ({
             stroke={color}
             strokeWidth={strokeW}
             pathLength={1}
-            strokeDasharray={drawProgress < 1 ? '1' : undefined}
-            strokeDashoffset={drawProgress < 1 ? 1 - drawProgress : undefined}
+            strokeDasharray="1"
+            strokeDashoffset={1 - drawProgress}
           />
         </svg>
       );
@@ -106,8 +106,8 @@ export const GeometricComposition: React.FC<GeometricCompositionProps> = ({
                 strokeOpacity={1 - idx * (0.65 / rings)}
                 strokeWidth={strokeW}
                 pathLength={1}
-                strokeDasharray={drawProgress < 1 ? '1' : undefined}
-                strokeDashoffset={drawProgress < 1 ? 1 - drawProgress : undefined}
+                strokeDasharray="1"
+                strokeDashoffset={1 - drawProgress}
               />
             );
           })}
@@ -207,8 +207,8 @@ export const GeometricComposition: React.FC<GeometricCompositionProps> = ({
             strokeWidth={strokeW}
             strokeLinejoin="round"
             pathLength={1}
-            strokeDasharray={drawProgress < 1 ? '1' : undefined}
-            strokeDashoffset={drawProgress < 1 ? 1 - drawProgress : undefined}
+            strokeDasharray="1"
+            strokeDashoffset={1 - drawProgress}
           />
         </svg>
       );
@@ -238,6 +238,42 @@ export const GeometricComposition: React.FC<GeometricCompositionProps> = ({
             fillOpacity={spec.fill ? 0.16 : 0}
             stroke={morphT > 0.5 ? secondary : color}
             strokeWidth={strokeW}
+          />
+        </svg>
+      );
+    }
+
+    case 'cross': {
+      const pad = Math.max(8, strokeW * 2.5);
+      const p1 = clamp01(drawProgress * 2);
+      const p2 = clamp01((drawProgress - 0.5) * 2);
+      return (
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <line
+            x1={pad}
+            y1={pad}
+            x2={size - pad}
+            y2={size - pad}
+            stroke={color}
+            strokeWidth={strokeW * 1.4}
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray="1"
+            strokeDashoffset={1 - p1}
+            opacity={p1 > 0.001 ? 1 : 0}
+          />
+          <line
+            x1={size - pad}
+            y1={pad}
+            x2={pad}
+            y2={size - pad}
+            stroke={color}
+            strokeWidth={strokeW * 1.4}
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray="1"
+            strokeDashoffset={1 - p2}
+            opacity={p2 > 0.001 ? 1 : 0}
           />
         </svg>
       );

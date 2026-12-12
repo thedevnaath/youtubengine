@@ -55,8 +55,8 @@ export const AnimatedIcon: React.FC<AnimatedIconProps> = ({
             key={idx}
             d={d}
             pathLength={1}
-            strokeDasharray={drawProgress < 1 ? '1' : undefined}
-            strokeDashoffset={drawProgress < 1 ? 1 - drawProgress : undefined}
+            strokeDasharray="1"
+            strokeDashoffset={1 - drawProgress}
           />
         ))}
       </svg>
@@ -87,8 +87,8 @@ export const AnimatedIcon: React.FC<AnimatedIconProps> = ({
           style={
             drawProgress < 0.999
               ? {
-                  strokeDasharray: 120,
-                  strokeDashoffset: 120 * (1 - drawProgress),
+                  strokeDasharray: 240,
+                  strokeDashoffset: 240 * (1 - drawProgress),
                 }
               : undefined
           }
@@ -164,8 +164,8 @@ export const AnimatedIcon: React.FC<AnimatedIconProps> = ({
           strokeOpacity={halo === 'ring' ? 0.65 : 0.35}
           strokeWidth={Math.max(1.5, strokeWidth * 0.9)}
           pathLength={1}
-          strokeDasharray={drawProgress < 1 ? '1' : undefined}
-          strokeDashoffset={drawProgress < 1 ? 1 - drawProgress : undefined}
+          strokeDasharray="1"
+          strokeDashoffset={1 - drawProgress}
         />
       </svg>
       <div style={{ position: 'relative', zIndex: 1 }}>{iconNode}</div>

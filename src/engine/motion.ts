@@ -235,10 +235,12 @@ export function computeElementMotion(params: ComputeMotionParams): ComputedMotio
       rotation += interpolate(enterT, [0, 1], [-18 * intensity, 0]);
       break;
     case 'draw':
-      opacity *= clamp01(enterLocal / Math.max(1, Math.round(fps * 0.12)));
+      opacity *=
+        0.02 + 0.98 * clamp01(enterLocal / Math.max(1, Math.round(fps * 0.12)));
       drawProgress = clamp01(enterT);
       break;
     case 'wipe':
+      opacity *= 0.02 + 0.98 * clamp01(enterT);
       wipeProgress = clamp01(enterT);
       break;
   }
@@ -289,7 +291,7 @@ export function computeElementMotion(params: ComputeMotionParams): ComputedMotio
       if (prop === 'y') translateY += (resolved - params.baseY) * 10.8; // % -> px @ 1080
       if (prop === 'scale') scale *= resolved;
       if (prop === 'rotation') rotation += resolved;
-      if (prop === 'opacity') opacity *= resolved;
+      if (prop === 'opacity') opacity *= clamp01(resolved);
     }
   }
 
@@ -370,9 +372,10 @@ export function computeElementMotion(params: ComputeMotionParams): ComputedMotio
     }
 
     if (frame > exitStartFrame) {
-      const exitT = getEasingFn(exit.easing)(
+      const exitRawT = getEasingFn(exit.easing)(
         clamp01((frame - exitStartFrame) / exitDurFrames)
       );
+      const exitT = clamp01(exitRawT);
       const exitDist = (exit.distance ?? 48) * intensity;
 
       switch (exit.type) {
@@ -382,23 +385,23 @@ export function computeElementMotion(params: ComputeMotionParams): ComputedMotio
         case 'scale':
         case 'collapse':
           opacity *= 1 - exitT;
-          scale *= interpolate(exitT, [0, 1], [1, 0.65]);
+          scale *= interpolate(exitRawT, [0, 1], [1, 0.65]);
           break;
         case 'slideUp':
           opacity *= 1 - exitT;
-          translateY -= exitT * exitDist;
+          translateY -= exitRawT * exitDist;
           break;
         case 'slideDown':
           opacity *= 1 - exitT;
-          translateY += exitT * exitDist;
+          translateY += exitRawT * exitDist;
           break;
         case 'slideLeft':
           opacity *= 1 - exitT;
-          translateX -= exitT * exitDist;
+          translateX -= exitRawT * exitDist;
           break;
         case 'slideRight':
           opacity *= 1 - exitT;
-          translateX += exitT * exitDist;
+          translateX += exitRawT * exitDist;
           break;
         case 'converge': {
           const [toX, toY] = exit.to ?? [50, 50];
@@ -406,7 +409,10 @@ export function computeElementMotion(params: ComputeMotionParams): ComputedMotio
           const dy = (toY - params.baseY) * 10.8;
           translateX += dx * exitT;
           translateY += dy * exitT;
-          scale *= interpolate(exitT, [0, 1], [1, 0.2]);
+          scale *= interpolate(exitT, [0, 1], [1, 0.2], {
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          });
           opacity *= 1 - exitT;
           break;
         }

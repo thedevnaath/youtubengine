@@ -29,6 +29,7 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
   const width = spec.width ?? 1100;
   const height = spec.height ?? 560;
   const nodeSize = spec.nodeSize ?? 84;
+  const nodeLabelSize = spec.nodeLabelSize ?? 20;
   const defaultColor = resolveColor(spec.color, theme, theme.primaryIconColor);
 
   const startFrame = resolveTriggerToSceneFrame(
@@ -36,11 +37,20 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
     timeline,
     timeline.shotStartSec
   );
-  const localFrame = Math.max(0, frame - startFrame);
+  const endFrame = spec.endAt
+    ? resolveTriggerToSceneFrame(spec.endAt, timeline, timeline.shotEndSec)
+    : undefined;
   const staggerFrames = Math.round(
     ((spec.stagger ?? 0.22) / Math.max(0.2, theme.defaultAnimationSpeed)) * fps
   );
-  const nodeDurFrames = Math.max(8, Math.round(0.42 * fps));
+  const nodeDurFrames = Math.max(
+    8,
+    Math.round((0.42 / Math.max(0.2, theme.defaultAnimationSpeed)) * fps)
+  );
+  const edgeDurFrames = Math.max(
+    8,
+    Math.round((0.45 / Math.max(0.2, theme.defaultAnimationSpeed)) * fps)
+  );
 
   const positionedNodes = useMemo(() => {
     const n = spec.nodes.length;
@@ -69,7 +79,8 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
           ny = height / 2;
         } else {
           const spokes = n - 1;
-          const angle = ((idx - 1) / spokes) * Math.PI * 2 - Math.PI / 2;
+          const startAngle = spokes === 4 ? -Math.PI * 0.75 : -Math.PI / 2;
+          const angle = ((idx - 1) / spokes) * Math.PI * 2 + startAngle;
           const rx = width * 0.34;
           const ry = height * 0.34;
           nx = width / 2 + Math.cos(angle) * rx;
@@ -93,6 +104,22 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
     return m;
   }, [positionedNodes]);
 
+  const nodeStartFrames = spec.nodes.map((_, idx) => {
+    if (spec.nodeTriggers && spec.nodeTriggers[idx] !== undefined) {
+      return resolveTriggerToSceneFrame(
+        spec.nodeTriggers[idx],
+        timeline,
+        timeline.shotStartSec
+      );
+    }
+    if (endFrame !== undefined) {
+      if (spec.nodes.length <= 1) return startFrame;
+      const span = Math.max(1, endFrame - startFrame - nodeDurFrames);
+      return Math.round(startFrame + (idx / (spec.nodes.length - 1)) * span);
+    }
+    return startFrame + idx * staggerFrames;
+  });
+
   return (
     <div style={{ position: 'relative', width, height }}>
       {/* Edges SVG layer */}
@@ -106,18 +133,23 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
           const b = nodeMap.get(edge.to);
           if (!a || !b) return null;
 
-          const edgeStart =
-            Math.max(a.index, b.index) * staggerFrames -
-            Math.round(staggerFrames * 0.35);
+          const fromStart = nodeStartFrames[a.index] ?? startFrame;
+          const toStart = nodeStartFrames[b.index] ?? startFrame;
+          const isClosingCycle = a.index > b.index;
+          const rawEdgeStart = isClosingCycle
+            ? Math.max(fromStart, toStart)
+            : Math.max(fromStart, toStart - Math.round(edgeDurFrames * 0.4));
+          const edgeStart = Math.max(startFrame, rawEdgeStart);
+
           const edgeT = Easing.out(Easing.cubic)(
-            clamp01((localFrame - Math.max(0, edgeStart)) / nodeDurFrames)
+            clamp01((frame - edgeStart) / edgeDurFrames)
           );
           if (edgeT <= 0.01) return null;
 
           const dx = b.cx - a.cx;
           const dy = b.cy - a.cy;
           const dist = Math.max(1, Math.hypot(dx, dy));
-          const trim = nodeSize * 0.68;
+          const trim = Math.min(dist * 0.36, Math.max(nodeSize * 0.64, Math.round(nodeSize * 0.52 * 1.55 * 0.5 + 18)));
           const sx = a.cx + (dx / dist) * trim;
           const sy = a.cy + (dy / dist) * trim;
           const ex = b.cx - (dx / dist) * trim;
@@ -150,9 +182,10 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
                 strokeDashoffset={edge.dashed ? undefined : 1 - edgeT}
                 opacity={edge.dashed ? edgeT * 0.8 : 0.85}
               />
-              {edgeT > 0.7 && (
+              {edgeT >= 0.9 && (
                 <g
-                  transform={`translate(${ex}, ${ey}) rotate(${(angle * 180) / Math.PI}) scale(${clamp01((edgeT - 0.7) / 0.3)})`}
+                  transform={`translate(${ex}, ${ey}) rotate(${(angle * 180) / Math.PI}) scale(${0.6 + 0.4 * clamp01((edgeT - 0.9) / 0.1)})`}
+                  opacity={clamp01((edgeT - 0.9) / 0.1)}
                 >
                   <path
                     d="M -10 -6 L 0 0 L -10 6"
@@ -184,13 +217,18 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
 
       {/* Nodes layer */}
       {positionedNodes.map((node) => {
-        const nodeStart = node.index * staggerFrames;
+        const nodeStart = nodeStartFrames[node.index] ?? startFrame;
         const t = Easing.out(Easing.back(1.3))(
-          clamp01((localFrame - nodeStart) / nodeDurFrames)
+          clamp01((frame - nodeStart) / nodeDurFrames)
         );
         if (t <= 0.01) return null;
 
         const col = resolveColor(node.color, theme, defaultColor);
+        const labelAbove =
+          spec.layout === 'hub' &&
+          node.index > 0 &&
+          Math.abs(node.cx - width / 2) < nodeSize * 0.6 &&
+          node.cy < height / 2 - 20;
 
         return (
           <div
@@ -202,7 +240,7 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
               transform: `translate(-50%, -50%) scale(${0.7 + 0.3 * t})`,
               opacity: clamp01(t * 1.4),
               display: 'flex',
-              flexDirection: 'column',
+              flexDirection: labelAbove ? 'column-reverse' : 'column',
               alignItems: 'center',
             }}
           >
@@ -222,9 +260,10 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
             {node.label && (
               <div
                 style={{
-                  marginTop: 10,
+                  marginTop: labelAbove ? 0 : 10,
+                  marginBottom: labelAbove ? 10 : 0,
                   fontFamily: theme.fontFamily.body,
-                  fontSize: 18,
+                  fontSize: nodeLabelSize,
                   fontWeight: 600,
                   color: theme.textColor,
                   textAlign: 'center',

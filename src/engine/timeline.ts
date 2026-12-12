@@ -72,6 +72,46 @@ export function findWordOrPhraseMatch(
 }
 
 /**
+ * Match a sequence of display words monotonically forward against WordTimestamp[]
+ * within [minSec, maxSec]. Never matches an earlier repeated word out of sequence.
+ */
+export function matchWordsSequentially(
+  timestamps: WordTimestamp[],
+  words: string[],
+  minSec: number,
+  maxSec: number
+): Array<number | null> {
+  if (words.length === 0 || timestamps.length === 0) {
+    return words.map(() => null);
+  }
+
+  const candidates = timestamps.filter(
+    (w) => w.end >= minSec - 0.05 && w.start <= maxSec + 0.05
+  );
+  if (candidates.length === 0) {
+    return words.map(() => null);
+  }
+
+  const normalized = candidates.map((w) => ({
+    start: w.start,
+    norm: normalizeToken(w.word),
+  }));
+
+  let cursor = 0;
+  return words.map((word) => {
+    const target = normalizeToken(word);
+    if (!target) return null;
+    for (let i = cursor; i < normalized.length; i++) {
+      if (normalized[i].norm === target) {
+        cursor = i + 1;
+        return normalized[i].start;
+      }
+    }
+    return null;
+  });
+}
+
+/**
  * Resolve any Trigger to an absolute time in seconds on the master timeline.
  */
 export function resolveTriggerToSeconds(
@@ -112,12 +152,23 @@ export function resolveTriggerToSeconds(
     }
     case 'word':
     case 'phrase': {
-      const scopeGlobal = trigger.scope === 'global';
+      const minSec =
+        trigger.scope === 'global'
+          ? 0
+          : trigger.scope === 'shot'
+          ? ctx.shotStartSec
+          : ctx.sceneStartSec;
+      const maxSec =
+        trigger.scope === 'global'
+          ? Infinity
+          : trigger.scope === 'shot'
+          ? ctx.shotEndSec
+          : ctx.sceneEndSec;
       const found = findWordOrPhraseMatch(ctx.timestamps, trigger.value, {
         occurrence: trigger.occurrence ?? 1,
         edge: trigger.edge ?? 'start',
-        minSec: scopeGlobal ? 0 : ctx.sceneStartSec,
-        maxSec: scopeGlobal ? Infinity : ctx.sceneEndSec,
+        minSec,
+        maxSec,
       });
       if (found === null) {
         return fallbackSec ?? ctx.shotStartSec;

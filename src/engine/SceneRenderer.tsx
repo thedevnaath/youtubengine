@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, Audio, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Easing, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
 import type {
   MotionElementSpec,
   MotionSceneSpec,
@@ -7,11 +7,11 @@ import type {
   ShotSpec,
   WordTimestamp,
 } from './types';
-import { DesignThemeProvider, useDesignTheme } from './theme';
-import { computeElementMotion } from './motion';
+import { createDesignConfig, DesignThemeProvider, useDesignTheme } from './theme';
+import { clamp01, computeElementMotion } from './motion';
 import { resolveTriggerToMasterFrame, type TimelineContextValue } from './timeline';
 import { CameraSystem } from './CameraSystem';
-import { BackgroundLayer, TransitionWrapper } from './TransitionLayer';
+import { BackgroundLayer, getTransitionFrames, TransitionWrapper } from './TransitionLayer';
 import { ElementWrapper } from './components/ElementWrapper';
 import { AnimatedIcon } from './components/AnimatedIcon';
 import { AnimatedLineChart } from './components/AnimatedLineChart';
@@ -160,6 +160,8 @@ export interface MotionSceneViewProps {
   scene: MotionSceneSpec;
   sceneStartFrame: number;
   durationInFrames: number;
+  baseDurationInFrames?: number;
+  exitTransitionFrames?: number;
   timestamps: WordTimestamp[];
 }
 
@@ -167,13 +169,17 @@ export const MotionSceneView: React.FC<MotionSceneViewProps> = ({
   scene,
   sceneStartFrame,
   durationInFrames,
+  baseDurationInFrames,
+  exitTransitionFrames = 0,
   timestamps,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const theme = useDesignTheme();
 
+  const baseDur = Math.max(1, baseDurationInFrames ?? durationInFrames);
   const sceneStartSec = sceneStartFrame / fps;
-  const sceneEndSec = (sceneStartFrame + durationInFrames) / fps;
+  const sceneEndSec = (sceneStartFrame + baseDur) / fps;
 
   const sceneTimeline: TimelineContextValue = {
     fps,
@@ -198,13 +204,21 @@ export const MotionSceneView: React.FC<MotionSceneViewProps> = ({
     timestamps
   );
 
+  const sceneExitOpacity =
+    exitTransitionFrames > 0 && frame >= baseDur
+      ? 1 -
+        Easing.out(Easing.cubic)(
+          clamp01((frame - baseDur) / exitTransitionFrames)
+        )
+      : 1;
+
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={{ opacity: sceneExitOpacity }}>
       <TransitionWrapper transition={scene.transitionIn} frame={frame} fps={fps}>
         <CameraSystem
           camera={scene.camera}
           frame={frame}
-          durationInFrames={durationInFrames}
+          durationInFrames={baseDur}
           timeline={sceneTimeline}
         >
           <BackgroundLayer background={scene.background} />
@@ -220,10 +234,36 @@ export const MotionSceneView: React.FC<MotionSceneViewProps> = ({
           ))}
 
           {/* Shots */}
-          {resolvedShots.map(({ shot, startFrame, endFrame }) => {
-            if (frame < startFrame || frame >= endFrame) return null;
+          {resolvedShots.map(({ shot, startFrame, endFrame }, shotIdx) => {
+            const nextShot =
+              shotIdx < resolvedShots.length - 1
+                ? resolvedShots[shotIdx + 1].shot
+                : null;
+            const nextShotOverlap = nextShot
+              ? getTransitionFrames(
+                  nextShot.transitionIn,
+                  fps,
+                  theme.defaultAnimationSpeed,
+                  'cut'
+                )
+              : 0;
+            const renderEndFrame =
+              shotIdx === resolvedShots.length - 1
+                ? endFrame + exitTransitionFrames
+                : endFrame + nextShotOverlap;
+
+            if (frame < startFrame || frame >= renderEndFrame) return null;
+
             const shotLocalFrame = frame - startFrame;
             const shotDur = Math.max(1, endFrame - startFrame);
+            const shotExitOpacity =
+              nextShotOverlap > 0 && frame >= endFrame
+                ? 1 -
+                  Easing.out(Easing.cubic)(
+                    clamp01((frame - endFrame) / nextShotOverlap)
+                  )
+                : 1;
+
             const shotTimeline: TimelineContextValue = {
               fps,
               timestamps,
@@ -237,29 +277,37 @@ export const MotionSceneView: React.FC<MotionSceneViewProps> = ({
             );
 
             return (
-              <TransitionWrapper
+              <div
                 key={shot.id}
-                transition={shot.transitionIn ?? { type: 'cut' }}
-                frame={shotLocalFrame}
-                fps={fps}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  opacity: shotExitOpacity,
+                }}
               >
-                <CameraSystem
-                  camera={shot.camera}
+                <TransitionWrapper
+                  transition={shot.transitionIn ?? { type: 'cut' }}
                   frame={shotLocalFrame}
-                  durationInFrames={shotDur}
-                  timeline={shotTimeline}
+                  fps={fps}
                 >
-                  {shot.background && <BackgroundLayer background={shot.background} />}
-                  {shotElements.map((el) => (
-                    <ElementRenderer
-                      key={el.id}
-                      spec={el}
-                      frame={frame}
-                      timeline={shotTimeline}
-                    />
-                  ))}
-                </CameraSystem>
-              </TransitionWrapper>
+                  <CameraSystem
+                    camera={shot.camera}
+                    frame={shotLocalFrame}
+                    durationInFrames={shotDur}
+                    timeline={shotTimeline}
+                  >
+                    {shot.background && <BackgroundLayer background={shot.background} />}
+                    {shotElements.map((el) => (
+                      <ElementRenderer
+                        key={el.id}
+                        spec={el}
+                        frame={frame}
+                        timeline={shotTimeline}
+                      />
+                    ))}
+                  </CameraSystem>
+                </TransitionWrapper>
+              </div>
             );
           })}
 
@@ -293,6 +341,7 @@ export const MotionVideoRenderer: React.FC<MotionVideoProps> = ({
   audioSrc,
 }) => {
   const { fps, durationInFrames } = useVideoConfig();
+  const resolvedTheme = createDesignConfig(spec.design, spec.preset);
 
   // Resolve scene start & duration sequentially if not explicitly provided
   const resolvedScenes = spec.scenes.map((scene, idx) => {
@@ -315,26 +364,47 @@ export const MotionVideoRenderer: React.FC<MotionVideoProps> = ({
 
   return (
     <DesignThemeProvider config={spec.design} preset={spec.preset}>
-      <AbsoluteFill>
+      <AbsoluteFill style={{ backgroundColor: resolvedTheme.backgroundColor }}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            backgroundColor: resolvedTheme.backgroundColor,
+          }}
+        />
         {audioSrc && <Audio src={audioSrc} />}
         {resolvedScenes.map(({ scene, startFrame }, idx) => {
-          const nextStart =
-            idx < resolvedScenes.length - 1
-              ? resolvedScenes[idx + 1].startFrame
-              : durationInFrames;
-          const dur =
+          const nextScene =
+            idx < resolvedScenes.length - 1 ? resolvedScenes[idx + 1] : null;
+          const nextStart = nextScene ? nextScene.startFrame : durationInFrames;
+          const baseDur =
             scene.durationInFrames ?? Math.max(1, nextStart - startFrame);
+          const overlapFrames = nextScene
+            ? getTransitionFrames(
+                nextScene.scene.transitionIn,
+                fps,
+                resolvedTheme.defaultAnimationSpeed,
+                'fade'
+              )
+            : 0;
+          const seqDur = Math.max(
+            baseDur,
+            Math.min(durationInFrames - startFrame, baseDur + overlapFrames)
+          );
+          const exitFrames = Math.max(0, seqDur - baseDur);
 
           return (
             <Sequence
               key={scene.id}
               from={startFrame}
-              durationInFrames={dur}
+              durationInFrames={seqDur}
             >
               <MotionSceneView
                 scene={scene}
                 sceneStartFrame={startFrame}
-                durationInFrames={dur}
+                durationInFrames={seqDur}
+                baseDurationInFrames={baseDur}
+                exitTransitionFrames={exitFrames}
                 timestamps={timestamps}
               />
             </Sequence>
