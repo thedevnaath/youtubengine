@@ -1,5 +1,15 @@
 import React from 'react';
-import { AbsoluteFill, Audio, Easing, Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
+import {
+  AbsoluteFill,
+  Audio,
+  continueRender,
+  delayRender,
+  Easing,
+  Sequence,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
 import type {
   MotionElementSpec,
   MotionSceneSpec,
@@ -7,7 +17,12 @@ import type {
   ShotSpec,
   WordTimestamp,
 } from './types';
-import { createDesignConfig, DesignThemeProvider, useDesignTheme } from './theme';
+import {
+  createDesignConfig,
+  DesignThemeProvider,
+  invertDesignConfig,
+  useDesignTheme,
+} from './theme';
 import { clamp01, computeElementMotion } from './motion';
 import { resolveTriggerToMasterFrame, type TimelineContextValue } from './timeline';
 import { CameraSystem } from './CameraSystem';
@@ -175,7 +190,8 @@ export const MotionSceneView: React.FC<MotionSceneViewProps> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const theme = useDesignTheme();
+  const baseTheme = useDesignTheme();
+  const theme = scene.inverted ? invertDesignConfig(baseTheme) : baseTheme;
 
   const baseDur = Math.max(1, baseDurationInFrames ?? durationInFrames);
   const sceneStartSec = sceneStartFrame / fps;
@@ -207,122 +223,167 @@ export const MotionSceneView: React.FC<MotionSceneViewProps> = ({
   const sceneExitOpacity =
     exitTransitionFrames > 0 && frame >= baseDur
       ? 1 -
-        Easing.out(Easing.cubic)(
+        Easing.inOut(Easing.cubic)(
           clamp01((frame - baseDur) / exitTransitionFrames)
         )
       : 1;
 
+  const sceneEnterDur = getTransitionFrames(
+    scene.transitionIn,
+    fps,
+    theme.defaultAnimationSpeed,
+    'fade'
+  );
+  const sceneBgEnterOpacity =
+    sceneEnterDur > 0
+      ? Easing.inOut(Easing.cubic)(clamp01(frame / sceneEnterDur))
+      : 1;
+
   return (
-    <AbsoluteFill style={{ opacity: sceneExitOpacity }}>
-      <TransitionWrapper transition={scene.transitionIn} frame={frame} fps={fps}>
-        <CameraSystem
-          camera={scene.camera}
-          frame={frame}
-          durationInFrames={baseDur}
-          timeline={sceneTimeline}
+    <DesignThemeProvider config={theme}>
+      <AbsoluteFill style={{ opacity: sceneExitOpacity }}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            opacity: sceneBgEnterOpacity,
+          }}
         >
           <BackgroundLayer background={scene.background} />
+        </div>
+        <TransitionWrapper transition={scene.transitionIn} frame={frame} fps={fps}>
+          <CameraSystem
+            camera={scene.camera}
+            frame={frame}
+            durationInFrames={baseDur}
+            timeline={sceneTimeline}
+          >
+            {/* Scene-level background elements (z < 0) */}
+            {belowShot.map((el) => (
+              <ElementRenderer
+                key={el.id}
+                spec={el}
+                frame={frame}
+                timeline={sceneTimeline}
+              />
+            ))}
 
-          {/* Scene-level background elements (z < 0) */}
-          {belowShot.map((el) => (
-            <ElementRenderer
-              key={el.id}
-              spec={el}
-              frame={frame}
-              timeline={sceneTimeline}
-            />
-          ))}
-
-          {/* Shots */}
-          {resolvedShots.map(({ shot, startFrame, endFrame }, shotIdx) => {
-            const nextShot =
-              shotIdx < resolvedShots.length - 1
-                ? resolvedShots[shotIdx + 1].shot
-                : null;
-            const nextShotOverlap = nextShot
-              ? getTransitionFrames(
-                  nextShot.transitionIn,
-                  fps,
-                  theme.defaultAnimationSpeed,
-                  'cut'
-                )
-              : 0;
-            const renderEndFrame =
-              shotIdx === resolvedShots.length - 1
-                ? endFrame + exitTransitionFrames
-                : endFrame + nextShotOverlap;
-
-            if (frame < startFrame || frame >= renderEndFrame) return null;
-
-            const shotLocalFrame = frame - startFrame;
-            const shotDur = Math.max(1, endFrame - startFrame);
-            const shotExitOpacity =
-              nextShotOverlap > 0 && frame >= endFrame
-                ? 1 -
-                  Easing.out(Easing.cubic)(
-                    clamp01((frame - endFrame) / nextShotOverlap)
+            {/* Shots */}
+            {resolvedShots.map(({ shot, startFrame, endFrame }, shotIdx) => {
+              const nextShot =
+                shotIdx < resolvedShots.length - 1
+                  ? resolvedShots[shotIdx + 1].shot
+                  : null;
+              const nextShotOverlap = nextShot
+                ? getTransitionFrames(
+                    nextShot.transitionIn,
+                    fps,
+                    theme.defaultAnimationSpeed,
+                    'cut'
                   )
-                : 1;
+                : 0;
+              const renderEndFrame =
+                shotIdx === resolvedShots.length - 1
+                  ? endFrame + exitTransitionFrames
+                  : endFrame + nextShotOverlap;
 
-            const shotTimeline: TimelineContextValue = {
-              fps,
-              timestamps,
-              sceneStartSec,
-              sceneEndSec,
-              shotStartSec: sceneStartSec + startFrame / fps,
-              shotEndSec: sceneStartSec + endFrame / fps,
-            };
-            const shotElements = [...shot.elements].sort(
-              (a, b) => (a.z ?? 10) - (b.z ?? 10)
-            );
+              if (frame < startFrame || frame >= renderEndFrame) return null;
 
-            return (
-              <div
-                key={shot.id}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  opacity: shotExitOpacity,
-                }}
-              >
-                <TransitionWrapper
-                  transition={shot.transitionIn ?? { type: 'cut' }}
-                  frame={shotLocalFrame}
-                  fps={fps}
-                >
-                  <CameraSystem
-                    camera={shot.camera}
-                    frame={shotLocalFrame}
-                    durationInFrames={shotDur}
-                    timeline={shotTimeline}
+              const shotLocalFrame = frame - startFrame;
+              const shotDur = Math.max(1, endFrame - startFrame);
+              const shotExitOpacity =
+                nextShotOverlap > 0 && frame >= endFrame
+                  ? 1 -
+                    Easing.inOut(Easing.cubic)(
+                      clamp01((frame - endFrame) / nextShotOverlap)
+                    )
+                  : 1;
+
+              const shotTimeline: TimelineContextValue = {
+                fps,
+                timestamps,
+                sceneStartSec,
+                sceneEndSec,
+                shotStartSec: sceneStartSec + startFrame / fps,
+                shotEndSec: sceneStartSec + endFrame / fps,
+              };
+              const shotElements = [...shot.elements].sort(
+                (a, b) => (a.z ?? 10) - (b.z ?? 10)
+              );
+              const shotTheme = shot.inverted ? invertDesignConfig(theme) : theme;
+              const shotEnterDur = getTransitionFrames(
+                shot.transitionIn,
+                fps,
+                theme.defaultAnimationSpeed,
+                'cut'
+              );
+              const shotBgEnterOpacity =
+                shotEnterDur > 0
+                  ? Easing.inOut(Easing.cubic)(clamp01(shotLocalFrame / shotEnterDur))
+                  : 1;
+
+              return (
+                <DesignThemeProvider key={shot.id} config={shotTheme}>
+                  <div
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      opacity: shotExitOpacity,
+                    }}
                   >
-                    {shot.background && <BackgroundLayer background={shot.background} />}
-                    {shotElements.map((el) => (
-                      <ElementRenderer
-                        key={el.id}
-                        spec={el}
-                        frame={frame}
+                    {shot.inverted && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          opacity: shotBgEnterOpacity,
+                        }}
+                      >
+                        <BackgroundLayer background={shot.background ?? { type: 'solid' }} />
+                      </div>
+                    )}
+                    <TransitionWrapper
+                      transition={shot.transitionIn ?? { type: 'cut' }}
+                      frame={shotLocalFrame}
+                      fps={fps}
+                    >
+                      <CameraSystem
+                        camera={shot.camera}
+                        frame={shotLocalFrame}
+                        durationInFrames={shotDur}
                         timeline={shotTimeline}
-                      />
-                    ))}
-                  </CameraSystem>
-                </TransitionWrapper>
-              </div>
-            );
-          })}
+                      >
+                        {!shot.inverted && shot.background && (
+                          <BackgroundLayer background={shot.background} />
+                        )}
+                        {shotElements.map((el) => (
+                          <ElementRenderer
+                            key={el.id}
+                            spec={el}
+                            frame={frame}
+                            timeline={shotTimeline}
+                          />
+                        ))}
+                      </CameraSystem>
+                    </TransitionWrapper>
+                  </div>
+                </DesignThemeProvider>
+              );
+            })}
 
-          {/* Scene-level foreground elements (z >= 0) */}
-          {aboveShot.map((el) => (
-            <ElementRenderer
-              key={el.id}
-              spec={el}
-              frame={frame}
-              timeline={sceneTimeline}
-            />
-          ))}
-        </CameraSystem>
-      </TransitionWrapper>
-    </AbsoluteFill>
+            {/* Scene-level foreground elements (z >= 0) */}
+            {aboveShot.map((el) => (
+              <ElementRenderer
+                key={el.id}
+                spec={el}
+                frame={frame}
+                timeline={sceneTimeline}
+              />
+            ))}
+          </CameraSystem>
+        </TransitionWrapper>
+      </AbsoluteFill>
+    </DesignThemeProvider>
   );
 };
 
@@ -342,6 +403,38 @@ export const MotionVideoRenderer: React.FC<MotionVideoProps> = ({
 }) => {
   const { fps, durationInFrames } = useVideoConfig();
   const resolvedTheme = createDesignConfig(spec.design, spec.preset);
+
+  const [fontHandle] = React.useState(() =>
+    typeof window !== 'undefined' && typeof FontFace !== 'undefined'
+      ? delayRender('Loading Dekko font')
+      : null
+  );
+
+  React.useEffect(() => {
+    if (fontHandle === null) return;
+    let cancelled = false;
+    const face = new FontFace(
+      'Dekko',
+      `url(${staticFile('fonts/Dekko-Regular.ttf')})`,
+      { weight: '400', style: 'normal' }
+    );
+    face
+      .load()
+      .then((loaded) => {
+        if (!cancelled) {
+          document.fonts.add(loaded);
+          continueRender(fontHandle);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          continueRender(fontHandle);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fontHandle]);
 
   // Resolve scene start & duration sequentially if not explicitly provided
   const resolvedScenes = spec.scenes.map((scene, idx) => {

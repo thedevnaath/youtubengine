@@ -6,6 +6,25 @@ import type {
 } from './types';
 
 export const DESIGN_PRESETS: Record<DesignPresetName, VisualDesignConfig> = {
+  'cream-teal': {
+    backgroundColor: '#F2EBD5',
+    surfaceColor: 'rgba(6, 115, 115, 0.22)',
+    textColor: '#067373',
+    mutedColor: 'rgba(6, 115, 115, 0.55)',
+    primaryIconColor: '#067373',
+    secondaryAccentColor: '#067373',
+    positiveChartColor: '#067373',
+    negativeChartColor: '#067373',
+    defaultAnimationSpeed: 1.0,
+    motionIntensity: 0.85,
+    iconStrokeWidth: 2.2,
+    cameraIntensity: 0.8,
+    fontFamily: {
+      heading: "'Dekko', sans-serif",
+      body: "'Dekko', sans-serif",
+      mono: "'Dekko', sans-serif",
+    },
+  },
   'minimal-dark': {
     backgroundColor: '#0B0F17',
     surfaceColor: '#161E2E',
@@ -85,11 +104,27 @@ export const DESIGN_PRESETS: Record<DesignPresetName, VisualDesignConfig> = {
 };
 
 export const DEFAULT_DESIGN_CONFIG: VisualDesignConfig =
-  DESIGN_PRESETS['minimal-dark'];
+  DESIGN_PRESETS['cream-teal'];
+
+export function invertDesignConfig(
+  base: VisualDesignConfig
+): VisualDesignConfig {
+  return {
+    ...base,
+    backgroundColor: '#067373',
+    surfaceColor: 'rgba(242, 235, 213, 0.24)',
+    textColor: '#F2EBD5',
+    mutedColor: 'rgba(242, 235, 213, 0.6)',
+    primaryIconColor: '#F2EBD5',
+    secondaryAccentColor: '#F2EBD5',
+    positiveChartColor: '#F2EBD5',
+    negativeChartColor: '#F2EBD5',
+  };
+}
 
 export function createDesignConfig(
   overrides?: Partial<VisualDesignConfig>,
-  preset: DesignPresetName = 'minimal-dark'
+  preset: DesignPresetName = 'cream-teal'
 ): VisualDesignConfig {
   const base = DESIGN_PRESETS[preset] ?? DEFAULT_DESIGN_CONFIG;
   return {
@@ -138,7 +173,7 @@ export const DesignThemeProvider: React.FC<{
   config?: Partial<VisualDesignConfig>;
   preset?: DesignPresetName;
   children: React.ReactNode;
-}> = ({ config, preset = 'minimal-dark', children }) => {
+}> = ({ config, preset = 'cream-teal', children }) => {
   const merged = createDesignConfig(config, preset);
   return React.createElement(
     DesignThemeContext.Provider,

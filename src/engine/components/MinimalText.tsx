@@ -70,7 +70,7 @@ export const MinimalText: React.FC<MinimalTextProps> = ({
         fps
     )
   );
-  const wordDurFrames = Math.max(4, Math.round(0.26 * fps));
+  const wordDurFrames = Math.max(6, Math.round(0.38 * fps));
 
   // Sequential chronological word matching + neighbor interpolation for syncToVoice
   const wordStartFrames = React.useMemo(() => {
@@ -166,7 +166,7 @@ export const MinimalText: React.FC<MinimalTextProps> = ({
       )
     : 1;
   const ulProgress = ulConfig
-    ? Easing.out(Easing.cubic)(clamp01((frame - ulStartFrame) / ulDurFrames))
+    ? Easing.inOut(Easing.cubic)(clamp01((frame - ulStartFrame) / ulDurFrames))
     : 0;
   const ulColor = ulConfig
     ? resolveColor(ulConfig.color, theme, theme.secondaryAccentColor)
@@ -198,7 +198,7 @@ export const MinimalText: React.FC<MinimalTextProps> = ({
       )
     : 1;
   const stProgress = stConfig
-    ? Easing.out(Easing.cubic)(clamp01((frame - stStartFrame) / stDurFrames))
+    ? Easing.inOut(Easing.cubic)(clamp01((frame - stStartFrame) / stDurFrames))
     : 0;
   const stColor = stConfig
     ? resolveColor(stConfig.color, theme, theme.negativeChartColor)
@@ -221,7 +221,7 @@ export const MinimalText: React.FC<MinimalTextProps> = ({
     }
 
     const wordStartFrame = wordStartFrames[idx] ?? enterStart + idx * staggerFrames;
-    const p = Easing.out(Easing.cubic)(
+    const p = Easing.inOut(Easing.cubic)(
       clamp01((frame - wordStartFrame) / wordDurFrames)
     );
 

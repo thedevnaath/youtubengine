@@ -25,14 +25,14 @@ const ROLE_SCALE: Record<
  * Convert an EasingSpec to a Remotion-compatible easing function `(t: number) => number`.
  */
 export function getEasingFn(spec?: EasingSpec): (t: number) => number {
-  if (!spec) return Easing.bezier(0.22, 1, 0.36, 1); // smooth expo-like default
+  if (!spec) return Easing.inOut(Easing.cubic); // smooth easeInOutCubic default
   if (typeof spec === 'object' && 'bezier' in spec) {
     const [x1, y1, x2, y2] = spec.bezier;
     return Easing.bezier(x1, y1, x2, y2);
   }
   switch (spec) {
     case 'linear':
-      return (t) => t;
+      return Easing.inOut(Easing.cubic);
     case 'easeIn':
       return Easing.in(Easing.cubic);
     case 'easeOut':
@@ -44,16 +44,16 @@ export function getEasingFn(spec?: EasingSpec): (t: number) => number {
     case 'expoInOut':
       return Easing.inOut(Easing.exp);
     case 'backOut':
-      return Easing.out(Easing.back(1.5));
+      return Easing.out(Easing.back(1.3));
     case 'circOut':
       return Easing.out(Easing.circle);
     case 'snappy':
-      return Easing.bezier(0.16, 1, 0.3, 1);
+      return Easing.bezier(0.25, 0.8, 0.35, 1);
     case 'smooth':
       return Easing.bezier(0.4, 0, 0.2, 1);
     case 'spring':
     default:
-      return Easing.bezier(0.22, 1, 0.36, 1);
+      return Easing.inOut(Easing.cubic);
   }
 }
 
@@ -82,7 +82,7 @@ export function useEasedProgress(
     return spring({
       frame: localFrame,
       fps,
-      config: { damping: 14, mass: 0.85, stiffness: 110 },
+      config: { damping: 21, mass: 1.0, stiffness: 95 },
       durationInFrames: durationFrames,
     });
   }
@@ -170,7 +170,7 @@ export function computeElementMotion(params: ComputeMotionParams): ComputedMotio
   }
 
   const enterDurationSec =
-    (enter?.duration ?? 0.55) * roleFactor.duration / Math.max(0.2, speed);
+    (enter?.duration ?? (enter?.type === 'draw' ? 1.4 : 0.9)) * roleFactor.duration / Math.max(0.2, speed);
   const enterDurationFrames = Math.max(1, Math.round(enterDurationSec * fps));
   const enterLocal = frame - enterStartFrame;
   const enterT =
@@ -182,8 +182,8 @@ export function computeElementMotion(params: ComputeMotionParams): ComputedMotio
           fps,
           config:
             enter?.type === 'pop'
-              ? { damping: 11, mass: 0.7, stiffness: 150 }
-              : { damping: 14, mass: 0.85, stiffness: 110 },
+              ? { damping: 19, mass: 0.9, stiffness: 110 }
+              : { damping: 22, mass: 1.0, stiffness: 92 },
         })
       : getEasingFn(enter?.easing)(clamp01(enterLocal / enterDurationFrames));
 
@@ -351,7 +351,7 @@ export function computeElementMotion(params: ComputeMotionParams): ComputedMotio
 
   // 5. Exit animation
   if (exit && exit.type !== 'none') {
-    const exitDurSec = (exit.duration ?? 0.4) / Math.max(0.2, speed);
+    const exitDurSec = (exit.duration ?? 0.7) / Math.max(0.2, speed);
     const exitDurFrames = Math.max(1, Math.round(exitDurSec * fps));
     const exitEndFrame = resolveTriggerToSceneFrame(exit.at, timeline, timeline.shotEndSec);
     const exitStartFrame = exitEndFrame - exitDurFrames;

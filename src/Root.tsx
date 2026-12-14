@@ -15,67 +15,22 @@ const HEIGHT = 1080;
 const TIMESTAMPS: WordTimestamp[] = rawTimestamps as WordTimestamp[];
 
 // Exactly mapped to measured word timestamps in public/current/timestamps.json:
-// Total duration: 102.41s voiceover + 1.09s tail = 3105 frames (103.50s) @ 30fps
+// Total duration: 461.58s audio (last word ends 461.28s) + tail = 13875 frames (462.50s) @ 30fps
 const MEASURED_SCENES: SceneItem[] = [
-  {
-    id: 'scene-1',
-    type: 'one-habit',
-    startFrame: 0,
-    durationInFrames: 308, // 0.00s -> 10.27s
-    title: 'One Habit Away',
-  },
-  {
-    id: 'scene-2',
-    type: 'motivation-trap',
-    startFrame: 308,
-    durationInFrames: 306, // 10.27s -> 20.45s
-    title: 'Motivation Trap & Keystone Habit',
-  },
-  {
-    id: 'scene-3',
-    type: 'kinetic-title',
-    startFrame: 614,
-    durationInFrames: 243, // 20.45s -> 28.58s
-    title: 'Daily Non-Negotiable Output',
-  },
-  {
-    id: 'scene-4',
-    type: 'output-showcase',
-    startFrame: 857,
-    durationInFrames: 457, // 28.58s -> 43.82s
-    title: 'Output Examples & Small Is Fine',
-  },
-  {
-    id: 'scene-5',
-    type: 'four-pillars',
-    startFrame: 1314,
-    durationInFrames: 826, // 43.82s -> 71.32s
-    title: 'Why This Habit Changes Everything',
-  },
-  {
-    id: 'scene-6',
-    type: 'consumption-trap',
-    startFrame: 2140,
-    durationInFrames: 511, // 71.32s -> 88.37s
-    title: 'Infinite Consumption vs. One Rule',
-  },
-  {
-    id: 'scene-7',
-    type: 'one-year-volume',
-    startFrame: 2651,
-    durationInFrames: 282, // 88.37s -> 97.77s
-    title: 'One-Year Cumulative Volume',
-  },
-  {
-    id: 'scene-8',
-    type: 'final-question',
-    startFrame: 2933,
-    durationInFrames: 172, // 97.77s -> 103.50s
-    title: 'The Closing Question',
-  },
+  { id: 'scene-01', type: 'one-habit', startFrame: 0, durationInFrames: 1044, title: 'Seven Years of Pushing' },
+  { id: 'scene-02', type: 'motivation-trap', startFrame: 1044, durationInFrames: 521, title: 'Lightning vs Flywheels' },
+  { id: 'scene-03', type: 'output-showcase', startFrame: 1565, durationInFrames: 1899, title: 'The Massive Metal Wheel' },
+  { id: 'scene-04', type: 'four-pillars', startFrame: 3464, durationInFrames: 1252, title: 'Virtuous Cycle' },
+  { id: 'scene-05', type: 'consumption-trap', startFrame: 4716, durationInFrames: 1648, title: 'Five Half-Built Wheels' },
+  { id: 'scene-06', type: 'one-year-volume', startFrame: 6364, durationInFrames: 1018, title: 'Small vs Massive Wheels' },
+  { id: 'scene-07', type: 'kinetic-title', startFrame: 7382, durationInFrames: 1821, title: 'What Compounds' },
+  { id: 'scene-08', type: 'bar-chart', startFrame: 9203, durationInFrames: 1038, title: 'Patience Over Years' },
+  { id: 'scene-09', type: 'process-flow', startFrame: 10241, durationInFrames: 1167, title: 'Self-Sustaining Momentum' },
+  { id: 'scene-10', type: 'one-habit', startFrame: 11408, durationInFrames: 964, title: 'Choose Your Wheel' },
+  { id: 'scene-11', type: 'final-question', startFrame: 12372, durationInFrames: 1503, title: 'Push Until It Spins' },
 ];
 
-const TOTAL_FRAMES = 3105; // 103.50s @ 30fps (102.41s voiceover + 1.09s tail)
+const TOTAL_FRAMES = 13875; // 462.50s @ 30fps (461.58s voiceover + 0.92s tail)
 
 export const RemotionRoot: React.FC = () => {
   return (

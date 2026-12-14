@@ -226,23 +226,6 @@ export const AnimatedBarChart: React.FC<AnimatedBarChartProps> = ({
 
           return (
             <g key={idx}>
-              {isHighlighted && emphasisT > 0.05 && (
-                <rect
-                  x={bx - 4}
-                  y={by - 4}
-                  width={barW + 8}
-                  height={Math.max(0, curH + 8)}
-                  rx={barRx + 2}
-                  fill="none"
-                  stroke={barColor}
-                  strokeWidth={2}
-                  opacity={
-                    (0.25 + 0.18 * Math.sin(localFrame * 0.18) * theme.motionIntensity) *
-                    emphasisT
-                  }
-                />
-              )}
-
               <rect
                 x={bx}
                 y={by}
@@ -250,7 +233,7 @@ export const AnimatedBarChart: React.FC<AnimatedBarChartProps> = ({
                 height={Math.max(0, curH)}
                 rx={barRx}
                 fill={barColor}
-                opacity={item.highlight === false ? 0.55 : 0.95}
+                opacity={item.highlight === false ? 0.45 : 0.95}
               />
 
               {spec.showValues !== false && barT > 0.15 && (

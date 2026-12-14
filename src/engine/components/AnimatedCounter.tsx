@@ -50,10 +50,13 @@ export const AnimatedCounter: React.FC<AnimatedCounterProps> = ({
   const to = spec.to;
   const current = from + (to - from) * t;
   const decimals = spec.decimals ?? 0;
+  const roundedVal = Math.round(current);
   const formatted =
     decimals > 0
       ? current.toFixed(decimals)
-      : Math.round(current).toLocaleString('en-US');
+      : spec.noCommas
+      ? String(roundedVal)
+      : roundedVal.toLocaleString('en-US');
 
   const color = resolveColor(spec.color, theme, theme.textColor);
   const accent = theme.secondaryAccentColor;

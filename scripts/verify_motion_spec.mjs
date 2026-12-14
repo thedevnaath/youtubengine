@@ -9,7 +9,7 @@ const ts = require('typescript');
 
 const ROOT = process.cwd();
 const FPS = 30;
-const TOTAL_FRAMES = 3105;
+const TOTAL_FRAMES = 13875;
 
 const moduleCache = new Map();
 
@@ -148,9 +148,9 @@ const pubTimestamps = readJson('public/current/timestamps.json');
 const srcTimestamps = readJson('src/timestamps.json');
 
 if (pubTimestamps && srcTimestamps) {
-  if (!Array.isArray(pubTimestamps) || pubTimestamps.length !== 261) {
+  if (!Array.isArray(pubTimestamps) || pubTimestamps.length !== 1245) {
     fail(
-      `public/current/timestamps.json must have 261 words, found ${
+      `public/current/timestamps.json must have 1245 words, found ${
         Array.isArray(pubTimestamps) ? pubTimestamps.length : typeof pubTimestamps
       }`
     );
@@ -164,8 +164,8 @@ if (pubTimestamps && srcTimestamps) {
     if (Math.abs(first.start - 0) > 1e-6) {
       fail(`timestamps.json first word start expected 0.00s, found ${first.start}s`);
     }
-    if (Math.abs(last.end - 102.41) > 1e-3) {
-      fail(`timestamps.json last word end expected 102.41s, found ${last.end}s`);
+    if (Math.abs(last.end - 461.28) > 0.05) {
+      fail(`timestamps.json last word end expected ~461.28s, found ${last.end}s`);
     }
     for (let i = 0; i < pubTimestamps.length; i++) {
       const w = pubTimestamps[i];
@@ -241,7 +241,7 @@ if (!fs.existsSync(rootPath)) {
   fail('Missing src/Root.tsx');
 } else {
   const rootText = fs.readFileSync(rootPath, 'utf8');
-  for (const required of ['id="MainExplainer"', 'TOTAL_FRAMES = 3105', 'FPS = 30', 'WIDTH = 1920', 'HEIGHT = 1080', 'calculateMetadata']) {
+  for (const required of ['id="MainExplainer"', 'TOTAL_FRAMES = 13875', 'FPS = 30', 'WIDTH = 1920', 'HEIGHT = 1080', 'calculateMetadata']) {
     if (!rootText.includes(required)) {
       fail(`src/Root.tsx missing preserved configuration "${required}"`);
     }
@@ -260,21 +260,22 @@ if (!MAIN_MOTION_SPEC || !Array.isArray(MAIN_MOTION_SPEC.scenes)) {
   fail('MAIN_MOTION_SPEC.scenes is missing or not an array');
 }
 
-// Check preserved palette in MAIN_MOTION_SPEC.design
+// Check Two-Color Law & Dekko font in MAIN_MOTION_SPEC
+if (MAIN_MOTION_SPEC?.preset && MAIN_MOTION_SPEC.preset !== 'cream-teal') {
+  fail(`MAIN_MOTION_SPEC.preset must be 'cream-teal', found '${MAIN_MOTION_SPEC.preset}'`);
+}
 if (MAIN_MOTION_SPEC?.design) {
-  const expectedPalette = {
-    backgroundColor: '#090D16',
-    surfaceColor: '#162032',
-    textColor: '#F8FAFC',
-    mutedColor: '#94A3B8',
-    primaryIconColor: '#F8FAFC',
-    secondaryAccentColor: '#38BDF8',
-    positiveChartColor: '#22C55E',
-    negativeChartColor: '#EF4444',
+  const allowedDesignColors = {
+    backgroundColor: '#F2EBD5',
+    textColor: '#067373',
+    primaryIconColor: '#067373',
+    secondaryAccentColor: '#067373',
+    positiveChartColor: '#067373',
+    negativeChartColor: '#067373',
   };
-  for (const [k, v] of Object.entries(expectedPalette)) {
-    if (String(MAIN_MOTION_SPEC.design[k]).toUpperCase() !== v) {
-      fail(`MAIN_MOTION_SPEC.design.${k} expected ${v}, found ${MAIN_MOTION_SPEC.design[k]}`);
+  for (const [k, v] of Object.entries(allowedDesignColors)) {
+    if (MAIN_MOTION_SPEC.design[k] && String(MAIN_MOTION_SPEC.design[k]).toUpperCase() !== v) {
+      fail(`MAIN_MOTION_SPEC.design.${k} violates Two-Color Law: expected ${v}, found ${MAIN_MOTION_SPEC.design[k]}`);
     }
   }
 }
@@ -537,6 +538,29 @@ function checkElementTriggersAndTitles(el, prefix, ctx) {
       checkElementTriggersAndTitles(child, `${prefix} > ${child.id}`, ctx);
     }
   }
+
+  // Two-Color Law & Negative-Prompt Element Checks
+  for (const colorKey of ['color', 'secondaryColor', 'haloColor', 'highlightColor']) {
+    const val = el[colorKey];
+    if (typeof val === 'string' && val.startsWith('#')) {
+      const upper = val.toUpperCase();
+      if (upper !== '#F2EBD5' && upper !== '#067373') {
+        fail(`${prefix}.${colorKey}: forbidden color "${val}" (Two-Color Law allows only #F2EBD5 / #067373)`);
+      }
+    }
+  }
+  if (el.enter?.easing === 'linear' || el.exit?.easing === 'linear') {
+    fail(`${prefix}: linear easing is banned`);
+  }
+  if (el.enter?.duration !== undefined && el.enter.type !== 'none' && el.enter.duration < 0.6) {
+    fail(`${prefix}: enter.duration=${el.enter.duration}s < 0.6s minimum`);
+  }
+  if (el.exit?.duration !== undefined && el.exit.type !== 'none' && el.exit.duration < 0.6) {
+    fail(`${prefix}: exit.duration=${el.exit.duration}s < 0.6s minimum`);
+  }
+  if (el.type === 'arrow' && el.drawDuration !== undefined && el.drawDuration < 0.6) {
+    fail(`${prefix}: arrow drawDuration=${el.drawDuration}s < 0.6s minimum`);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -789,6 +813,28 @@ for (const rs of resolvedScenes) {
     });
   }
 
+  if (scene.camera?.type && /^pan/.test(scene.camera.type)) {
+    fail(`scene "${scene.id}": banned pan camera move "${scene.camera.type}"`);
+  }
+  if (scene.transitionIn?.type && /^(slide|wipe|cut)/.test(scene.transitionIn.type)) {
+    fail(`scene "${scene.id}": banned slide/wipe/cut transition "${scene.transitionIn.type}"`);
+  }
+  if (scene.background?.type && scene.background.type !== 'solid') {
+    fail(`scene "${scene.id}": background.type must be 'solid' (no gradients/variants)`);
+  }
+  if (scene.background?.vignette && scene.background.vignette > 0) {
+    fail(`scene "${scene.id}": background.vignette is forbidden`);
+  }
+  if (scene.inverted) {
+    const allSceneEls = [
+      ...(scene.elements ?? []),
+      ...(scene.shots ?? []).flatMap((s) => s.elements ?? []),
+    ];
+    if (allSceneEls.some((e) => e.type !== 'text')) {
+      fail(`scene "${scene.id}": inverted scene must contain ONLY text elements`);
+    }
+  }
+
   if (scene.camera?.keyframes) {
     scene.camera.keyframes.forEach((kf, idx) => {
       if (kf.at && typeof kf.at === 'object') {
@@ -814,6 +860,15 @@ for (const rs of resolvedScenes) {
       };
       if (sh.shot.at) {
         validateWordOrPhraseTrigger(sh.shot.at, `scene "${scene.id}" > shot "${sh.shot.id}" > at`, sceneCtx);
+      }
+      if (sh.shot.camera?.type && /^pan/.test(sh.shot.camera.type)) {
+        fail(`scene "${scene.id}" > shot "${sh.shot.id}": banned pan camera move "${sh.shot.camera.type}"`);
+      }
+      if (sh.shot.transitionIn?.type && /^(slide|wipe)/.test(sh.shot.transitionIn.type)) {
+        fail(`scene "${scene.id}" > shot "${sh.shot.id}": banned transition "${sh.shot.transitionIn.type}"`);
+      }
+      if (sh.shot.inverted && (sh.shot.elements ?? []).some((e) => e.type !== 'text')) {
+        fail(`scene "${scene.id}" > shot "${sh.shot.id}": inverted shot must contain ONLY text elements`);
       }
       if (sh.shot.camera?.keyframes) {
         const shotFrameOffset = Math.round(

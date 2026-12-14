@@ -4,37 +4,23 @@ import platform
 import subprocess
 import sys
 
-# All 19 core QA frames from SPEC.md Section 5.3 + 6 scene transition boundaries
+# Core QA frames across all 11 Flywheel scenes + transition boundaries
 CORE_FRAMES = [
-    (35, "01_hook_one_habit"),
-    (155, "02_distractors_strikes"),
-    (235, "03_converge_just_one"),
-    (308, "04_transition_s1_s2"),
-    (395, "05_motivation_crash_chart"),
-    (555, "06_keystone_hub_diagram"),
-    (675, "07_dynamic_text_daily_output"),
-    (825, "08_dynamic_text_produce_contrast"),
-    (1060, "09_output_examples_grid"),
-    (1195, "10_one_greater_than_zero"),
-    (1465, "11_kills_overthinking"),
-    (1665, "12_builds_proof_bars"),
-    (1830, "13_compounding_line_chart"),
-    (2085, "14_identity_shift"),
-    (2375, "15_infinite_consumption_cycle"),
-    (2575, "16_no_day_without_output"),
-    (2780, "17_one_year_volume_mid"),
-    (2895, "18_one_year_volume_peak"),
-    (3050, "19_closing_question"),
+    (210, "01_s1a_seven_years_charity_bubble"),
+    (720, "02_s1c_walmart_vs_amazon"),
+    (1052, "03_t_s1_to_s2_overlap"),
+    (1515, "04_s2b_inverted_built_on_flywheels"),
+    (1572, "05_t_s2b_to_s3a_inverted_exit"),
+    (1800, "06_s3a_massive_metal_wheel"),
+    (3340, "07_s3e_12ft_breakout_spin"),
+    (4150, "08_s4b_amazon_virtuous_cycle"),
+    (5900, "09_s5d_friend_asks_why_bubble"),
+    (6960, "10_s6a_small_vs_massive_wheel"),
+    (11100, "11_s9c_overnight_breakout_curve"),
+    (13860, "12_s11d_final_inverted_call"),
 ]
 
-TRANSITION_BOUNDARY_FRAMES = [
-    (614, "t_s2_s3"),
-    (857, "t_s3_s4"),
-    (1314, "t_s4_s5"),
-    (2140, "t_s5_s6"),
-    (2651, "t_s6_s7"),
-    (2933, "t_s7_s8"),
-]
+TRANSITION_BOUNDARY_FRAMES = []
 
 DEFAULT_CHROME_PATH = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 OUT_DIR = os.path.join("out", "qa_stills")

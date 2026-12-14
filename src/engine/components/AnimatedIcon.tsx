@@ -49,6 +49,7 @@ export const AnimatedIcon: React.FC<AnimatedIconProps> = ({
         strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeLinejoin="round"
+        style={{ display: 'block' }}
       >
         {spec.customPaths.map((d, idx) => (
           <path
@@ -87,10 +88,11 @@ export const AnimatedIcon: React.FC<AnimatedIconProps> = ({
           style={
             drawProgress < 0.999
               ? {
-                  strokeDasharray: 240,
-                  strokeDashoffset: 240 * (1 - drawProgress),
+                  display: 'block',
+                  strokeDasharray: 80,
+                  strokeDashoffset: 80 * (1 - drawProgress),
                 }
-              : undefined
+              : { display: 'block' }
           }
         />
       );
@@ -107,6 +109,7 @@ export const AnimatedIcon: React.FC<AnimatedIconProps> = ({
         fill="none"
         stroke={color}
         strokeWidth={strokeWidth}
+        style={{ display: 'block' }}
       >
         <circle cx="12" cy="12" r="9" />
       </svg>
@@ -168,7 +171,17 @@ export const AnimatedIcon: React.FC<AnimatedIconProps> = ({
           strokeDashoffset={1 - drawProgress}
         />
       </svg>
-      <div style={{ position: 'relative', zIndex: 1 }}>{iconNode}</div>
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {iconNode}
+      </div>
     </div>
   );
 };

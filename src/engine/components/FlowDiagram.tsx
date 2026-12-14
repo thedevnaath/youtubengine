@@ -213,6 +213,41 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
             </g>
           );
         })}
+        {spec.layout === 'cycle' && spec.edges.length > 0 && frame > startFrame + nodeDurFrames && (() => {
+          const cycleEdges = spec.edges
+            .map((edge) => ({ edge, a: nodeMap.get(edge.from), b: nodeMap.get(edge.to) }))
+            .filter((item): item is { edge: typeof spec.edges[number]; a: (typeof positionedNodes)[number]; b: (typeof positionedNodes)[number] } => Boolean(item.a && item.b));
+          if (cycleEdges.length === 0) return null;
+          const totalCycleSec = Math.max(4, cycleEdges.length * 1.6);
+          const rawProgress = (((frame - startFrame - nodeDurFrames) / fps) / totalCycleSec) % 1;
+          const scaled = rawProgress * cycleEdges.length;
+          const eIdx = Math.min(cycleEdges.length - 1, Math.floor(scaled));
+          const u = scaled - eIdx;
+          const { edge, a, b } = cycleEdges[eIdx];
+          const dx = b.cx - a.cx;
+          const dy = b.cy - a.cy;
+          const dist = Math.max(1, Math.hypot(dx, dy));
+          const trim = Math.min(dist * 0.36, Math.max(nodeSize * 0.64, Math.round(nodeSize * 0.52 * 1.55 * 0.5 + 18)));
+          const sx = a.cx + (dx / dist) * trim;
+          const sy = a.cy + (dy / dist) * trim;
+          const ex = b.cx - (dx / dist) * trim;
+          const ey = b.cy - (dy / dist) * trim;
+          const curve = edge.curve ?? 0.2;
+          const mx = (sx + ex) / 2 - (dy / dist) * (dist * 0.25 * curve);
+          const my = (sy + ey) / 2 + (dx / dist) * (dist * 0.25 * curve);
+          const iu = 1 - u;
+          const dotX = iu * iu * sx + 2 * iu * u * mx + u * u * ex;
+          const dotY = iu * iu * sy + 2 * iu * u * my + u * u * ey;
+          return (
+            <circle
+              cx={dotX}
+              cy={dotY}
+              r={6}
+              fill={theme.primaryIconColor}
+              opacity={clamp01((frame - startFrame - nodeDurFrames) / (0.6 * fps)) * 0.9}
+            />
+          );
+        })()}
       </svg>
 
       {/* Nodes layer */}
@@ -224,11 +259,52 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
         if (t <= 0.01) return null;
 
         const col = resolveColor(node.color, theme, defaultColor);
+        const relX = node.cx - width / 2;
+        const relY = node.cy - height / 2;
+        const isRadialLayout = spec.layout === 'cycle' || (spec.layout === 'hub' && node.index > 0);
         const labelAbove =
-          spec.layout === 'hub' &&
-          node.index > 0 &&
-          Math.abs(node.cx - width / 2) < nodeSize * 0.6 &&
-          node.cy < height / 2 - 20;
+          isRadialLayout &&
+          Math.abs(relX) < nodeSize * 0.8 &&
+          relY < -20;
+        const labelSide: 'left' | 'right' | null =
+          spec.layout === 'cycle' && Math.abs(relY) < nodeSize * 0.7 && Math.abs(relX) > 40
+            ? relX < 0
+              ? 'left'
+              : 'right'
+            : null;
+
+        const labelStyle: React.CSSProperties =
+          labelSide === 'left'
+            ? {
+                position: 'absolute',
+                right: '100%',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                marginRight: 14,
+              }
+            : labelSide === 'right'
+            ? {
+                position: 'absolute',
+                left: '100%',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                marginLeft: 14,
+              }
+            : labelAbove
+            ? {
+                position: 'absolute',
+                bottom: '100%',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                marginBottom: 10,
+              }
+            : {
+                position: 'absolute',
+                top: '100%',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                marginTop: 10,
+              };
 
         return (
           <div
@@ -240,8 +316,8 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
               transform: `translate(-50%, -50%) scale(${0.7 + 0.3 * t})`,
               opacity: clamp01(t * 1.4),
               display: 'flex',
-              flexDirection: labelAbove ? 'column-reverse' : 'column',
               alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
             <AnimatedIcon
@@ -260,8 +336,7 @@ export const FlowDiagram: React.FC<FlowDiagramProps> = ({
             {node.label && (
               <div
                 style={{
-                  marginTop: labelAbove ? 0 : 10,
-                  marginBottom: labelAbove ? 10 : 0,
+                  ...labelStyle,
                   fontFamily: theme.fontFamily.body,
                   fontSize: nodeLabelSize,
                   fontWeight: 600,

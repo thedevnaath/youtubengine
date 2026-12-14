@@ -279,6 +279,247 @@ export const GeometricComposition: React.FC<GeometricCompositionProps> = ({
       );
     }
 
+    case 'flywheel': {
+      const spokes = Math.max(4, spec.count ?? 6);
+      const outerR = half - strokeW * 2;
+      const innerR = outerR * 0.78;
+      const hubR = outerR * 0.18;
+      const rimWidth = Math.max(strokeW * 1.5, outerR * 0.08);
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          style={{ display: 'block', overflow: 'visible' }}
+        >
+          {/* Outer rim */}
+          <circle
+            cx={half}
+            cy={half}
+            r={outerR}
+            fill="none"
+            stroke={color}
+            strokeWidth={rimWidth}
+            pathLength={1}
+            strokeDasharray="1"
+            strokeDashoffset={1 - drawProgress}
+          />
+          {/* Inner rim */}
+          <circle
+            cx={half}
+            cy={half}
+            r={innerR}
+            fill="none"
+            stroke={color}
+            strokeOpacity={0.55}
+            strokeWidth={strokeW}
+            pathLength={1}
+            strokeDasharray="1"
+            strokeDashoffset={1 - drawProgress}
+          />
+          {/* Radial spokes */}
+          {Array.from({ length: spokes }).map((_, idx) => {
+            const a = (idx / spokes) * Math.PI * 2 - Math.PI / 2;
+            const sx = half + Math.cos(a) * hubR;
+            const sy = half + Math.sin(a) * hubR;
+            const ex = half + Math.cos(a) * innerR;
+            const ey = half + Math.sin(a) * innerR;
+            return (
+              <line
+                key={idx}
+                x1={sx}
+                y1={sy}
+                x2={ex}
+                y2={ey}
+                stroke={color}
+                strokeWidth={strokeW * 1.15}
+                strokeLinecap="round"
+                pathLength={1}
+                strokeDasharray="1"
+                strokeDashoffset={1 - drawProgress}
+              />
+            );
+          })}
+          {/* Center axle hub */}
+          <circle
+            cx={half}
+            cy={half}
+            r={hubR}
+            fill={theme.backgroundColor}
+            stroke={color}
+            strokeWidth={strokeW * 1.3}
+            pathLength={1}
+            strokeDasharray="1"
+            strokeDashoffset={1 - drawProgress}
+          />
+          <circle
+            cx={half}
+            cy={half}
+            r={hubR * 0.35}
+            fill={color}
+            opacity={drawProgress}
+          />
+          {/* Reference notch on rim so rotation is visually unmistakable */}
+          <circle
+            cx={half}
+            cy={half - (outerR + innerR) / 2}
+            r={Math.max(4, outerR * 0.045)}
+            fill={color}
+            opacity={drawProgress}
+          />
+        </svg>
+      );
+    }
+
+    case 'clock': {
+      const r = half - strokeW * 2;
+      const tickR1 = r * 0.84;
+      const tickR2 = r * 0.94;
+      const speed = spec.arcAngle ?? 1;
+      const secAngle = ((frame / fps) * 60 * speed * Math.PI) / 180 - Math.PI / 2;
+      const minAngle = ((frame / fps) * 12 * speed * Math.PI) / 180 - Math.PI / 2;
+      return (
+        <svg
+          width={size}
+          height={size}
+          viewBox={`0 0 ${size} ${size}`}
+          style={{ display: 'block' }}
+        >
+          <circle
+            cx={half}
+            cy={half}
+            r={r}
+            fill="none"
+            stroke={color}
+            strokeWidth={strokeW * 1.2}
+            pathLength={1}
+            strokeDasharray="1"
+            strokeDashoffset={1 - drawProgress}
+          />
+          {Array.from({ length: 12 }).map((_, idx) => {
+            const a = (idx / 12) * Math.PI * 2 - Math.PI / 2;
+            return (
+              <line
+                key={idx}
+                x1={half + Math.cos(a) * tickR1}
+                y1={half + Math.sin(a) * tickR1}
+                x2={half + Math.cos(a) * tickR2}
+                y2={half + Math.sin(a) * tickR2}
+                stroke={color}
+                strokeOpacity={0.5}
+                strokeWidth={strokeW * 0.8}
+                strokeLinecap="round"
+                opacity={drawProgress}
+              />
+            );
+          })}
+          {/* Hour/minute hand */}
+          <line
+            x1={half}
+            y1={half}
+            x2={half + Math.cos(minAngle) * (r * 0.52)}
+            y2={half + Math.sin(minAngle) * (r * 0.52)}
+            stroke={color}
+            strokeWidth={strokeW * 1.3}
+            strokeLinecap="round"
+            opacity={drawProgress}
+          />
+          {/* Second hand */}
+          <line
+            x1={half}
+            y1={half}
+            x2={half + Math.cos(secAngle) * (r * 0.74)}
+            y2={half + Math.sin(secAngle) * (r * 0.74)}
+            stroke={color}
+            strokeOpacity={0.75}
+            strokeWidth={strokeW * 0.9}
+            strokeLinecap="round"
+            opacity={drawProgress}
+          />
+          <circle cx={half} cy={half} r={strokeW * 1.4} fill={color} opacity={drawProgress} />
+        </svg>
+      );
+    }
+
+    case 'speech-bubble': {
+      const w = size;
+      const h = Math.round(size * 0.68);
+      const pad = strokeW * 2;
+      const r = Math.min(28, h * 0.25);
+      const bw = w - pad * 2;
+      const bh = h - pad * 2 - 18;
+      const x0 = pad;
+      const y0 = pad;
+      const tailX = x0 + bw * 0.22;
+      const d = [
+        `M ${x0 + r} ${y0}`,
+        `L ${x0 + bw - r} ${y0}`,
+        `Q ${x0 + bw} ${y0} ${x0 + bw} ${y0 + r}`,
+        `L ${x0 + bw} ${y0 + bh - r}`,
+        `Q ${x0 + bw} ${y0 + bh} ${x0 + bw - r} ${y0 + bh}`,
+        `L ${tailX + 18} ${y0 + bh}`,
+        `L ${tailX - 4} ${y0 + bh + 18}`,
+        `L ${tailX} ${y0 + bh}`,
+        `L ${x0 + r} ${y0 + bh}`,
+        `Q ${x0} ${y0 + bh} ${x0} ${y0 + bh - r}`,
+        `L ${x0} ${y0 + r}`,
+        `Q ${x0} ${y0} ${x0 + r} ${y0}`,
+        'Z',
+      ].join(' ');
+      return (
+        <svg
+          width={w}
+          height={h}
+          viewBox={`0 0 ${w} ${h}`}
+          style={{ display: 'block', overflow: 'visible' }}
+        >
+          <path
+            d={d}
+            fill={spec.fill ? theme.backgroundColor : 'none'}
+            stroke={color}
+            strokeWidth={strokeW * 1.25}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray="1"
+            strokeDashoffset={1 - drawProgress}
+          />
+        </svg>
+      );
+    }
+
+    case 'path-dot': {
+      const w = size;
+      const h = 48;
+      const pad = 16;
+      const usable = w - pad * 2;
+      const dotSpeed = spec.arcAngle ?? 0.35;
+      const cycle = ((frame / fps) * dotSpeed) % 1;
+      const easeCycle = Easing.inOut(Easing.cubic)(cycle);
+      const dotX = pad + usable * easeCycle;
+      return (
+        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ display: 'block' }}>
+          <line
+            x1={pad}
+            y1={h / 2}
+            x2={pad + usable * drawProgress}
+            y2={h / 2}
+            stroke={color}
+            strokeOpacity={0.45}
+            strokeWidth={strokeW}
+            strokeLinecap="round"
+          />
+          <circle
+            cx={dotX}
+            cy={h / 2}
+            r={7}
+            fill={color}
+            opacity={drawProgress > 0.6 ? 1 : 0}
+          />
+        </svg>
+      );
+    }
+
     default:
       return null;
   }

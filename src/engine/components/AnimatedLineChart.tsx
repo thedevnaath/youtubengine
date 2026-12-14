@@ -323,10 +323,6 @@ export const AnimatedLineChart: React.FC<AnimatedLineChartProps> = ({
 
       <svg width={width} height={height} style={{ overflow: 'visible' }}>
         <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={lineColor} stopOpacity={0.32} />
-            <stop offset="100%" stopColor={lineColor} stopOpacity={0.0} />
-          </linearGradient>
           <clipPath id={clipId}>
             <rect
               x={padLeft}
@@ -356,9 +352,14 @@ export const AnimatedLineChart: React.FC<AnimatedLineChartProps> = ({
             );
           })}
 
-        {/* Area Fill (clipped progressively with the line) */}
+        {/* Area Fill (clipped progressively with the line, flat two-color alpha) */}
         {spec.showArea !== false && areaPath && (
-          <path d={areaPath} fill={`url(#${gradId})`} clipPath={`url(#${clipId})`} />
+          <path
+            d={areaPath}
+            fill={lineColor}
+            fillOpacity={0.09}
+            clipPath={`url(#${clipId})`}
+          />
         )}
 
         {/* 1. Vertical Axis (draws bottom to top) */}

@@ -148,7 +148,7 @@ export const TransitionWrapper: React.FC<TransitionWrapperProps> = ({
   if (durFrames === 0) {
     return <div style={{ position: 'absolute', inset: 0 }}>{children}</div>;
   }
-  const p = Easing.out(Easing.cubic)(clamp01(frame / durFrames));
+  const p = Easing.inOut(Easing.cubic)(clamp01(frame / durFrames));
 
   if (p >= 0.999) {
     return <div style={{ position: 'absolute', inset: 0 }}>{children}</div>;

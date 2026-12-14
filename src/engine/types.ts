@@ -40,6 +40,7 @@ export interface VisualDesignConfig {
 }
 
 export type DesignPresetName =
+  | 'cream-teal'
   | 'minimal-dark'
   | 'editorial-light'
   | 'slate-cyan'
@@ -292,6 +293,7 @@ export interface CounterElementSpec extends BaseElementSpec {
   from?: number;
   to: number;
   decimals?: number;
+  noCommas?: boolean;
   prefix?: string;
   suffix?: string;
   label?: string;
@@ -365,7 +367,11 @@ export type GeometryShape =
   | 'dot-grid'
   | 'line-divider'
   | 'morph-shape'
-  | 'cross';
+  | 'cross'
+  | 'flywheel'
+  | 'clock'
+  | 'speech-bubble'
+  | 'path-dot';
 
 export interface GeometryElementSpec extends BaseElementSpec {
   type: 'geometry';
@@ -485,6 +491,7 @@ export interface BackgroundSpec {
 export interface ShotSpec {
   id: string;
   at?: Trigger;
+  inverted?: boolean;
   background?: BackgroundSpec;
   camera?: CameraSpec;
   transitionIn?: TransitionSpec;
@@ -497,6 +504,7 @@ export interface MotionSceneSpec {
   at?: Trigger;
   startFrame?: number;
   durationInFrames?: number;
+  inverted?: boolean;
   background?: BackgroundSpec;
   camera?: CameraSpec;
   transitionIn?: TransitionSpec;

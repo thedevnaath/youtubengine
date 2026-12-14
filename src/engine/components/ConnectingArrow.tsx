@@ -31,9 +31,9 @@ export const ConnectingArrow: React.FC<ConnectingArrowProps> = ({
   if (frame < startFrame) return null;
 
   const durSec =
-    (spec.drawDuration ?? 0.65) / Math.max(0.2, theme.defaultAnimationSpeed);
+    (spec.drawDuration ?? 0.95) / Math.max(0.2, theme.defaultAnimationSpeed);
   const durFrames = Math.max(1, Math.round(durSec * fps));
-  const progress = Easing.out(Easing.cubic)(
+  const progress = Easing.inOut(Easing.cubic)(
     clamp01((frame - startFrame) / durFrames)
   );
 
